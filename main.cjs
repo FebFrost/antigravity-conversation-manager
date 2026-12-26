@@ -23,6 +23,38 @@
     if(typeof dir!=='string'||!path.isAbsolute(dir)||!await fs.promises.stat(dir).then(s=>s.isDirectory()).catch(()=>false))throw Error('Invalid directory');
     return {uri:require('node:url').pathToFileURL(dir).href,name:path.basename(dir)||'Workspace'};
   });
+  const prefsChannel=channel+':prefs';
+  const switches=new Set('enabled workspace collect remember counts backgrounds colors rename drag tabs native notify numbers hidden'.split(' '));
+  function validate(options){
+    if(!options||typeof options!=='object'||Array.isArray(options))throw Error('Invalid preferences');
+    for(const [key,value] of Object.entries(options)){
+      if(switches.has(key)&&typeof value==='boolean')continue;
+      if(key==='opacity'&&Number.isInteger(value)&&value>=0&&value<=100)continue;
+      if(key==='closed'&&Array.isArray(value)&&value.every(valid))continue;
+      throw Error('Invalid preference: '+key);
+    }
+    return options;
+  }
+  ipcMain.handle(prefsChannel,(event,action,patch)=>{
+    if(!hub.isLocalHubTopFrame(event))throw Error('Local hub required');
+    if(action==='releases')return require('electron').shell.openExternal('https://github.com/FebFrost/antigravity-conversation-manager/releases');
+    const file=path.join(app.getPath('userData'),'conversation-manager-settings.json');
+    const state=action!=='reset'&&fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{version:1,options:{}};
+    if(state.version!==1)throw Error('Unsupported settings version');
+    validate(state.options);
+    if(action==='read')return state;
+    if(action==='update')Object.assign(state.options,validate(patch));
+    else if(action!=='reset')throw Error('Invalid settings action');
+    if(state.options.remember===false){delete state.options.closed;delete state.options.hidden}
+    const tmp=file+'.'+require('node:crypto').randomUUID()+'.tmp';
+    fs.writeFileSync(tmp,JSON.stringify(state,null,2),{flag:'wx'});
+    fs.renameSync(tmp,file);
+    for(const w of hub.getLocalHubWindows()){
+      const c=hub.getHubWebContents(w);
+      if(c&&c!==event.sender&&!c.isDestroyed())c.send(prefsChannel);
+    }
+    return state;
+  });
   ipcMain.handle(channel,(event,next)=>{
     if(!hub.isLocalHubTopFrame(event)) throw Error('Local hub required');
     const file=path.join(app.getPath('userData'),'local-projects-v1.json');

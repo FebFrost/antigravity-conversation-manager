@@ -2,9 +2,15 @@
 
 在 Antigravity 左侧按项目整理对话，快速找到正在运行和刚刚完成的任务。一个项目可以收纳来自不同工作区的对话，**移动对话不会改变它的工作区**。
 
-[下载 v1.2.1 安装包](https://github.com/FebFrost/antigravity-conversation-manager/releases/download/v1.2.1/Antigravity-ConversationManager-v1.2.1.zip) · [图文使用手册](docs/guide.md) · [更新记录](CHANGELOG.md)
+[已发布版本](https://github.com/FebFrost/antigravity-conversation-manager/releases) · [图文使用手册](docs/guide.md) · [更新记录](CHANGELOG.md)
 
 适用于 **Windows · Antigravity 2.43.1 · Node.js 24**。这是非官方本地补丁，安装时会备份并修改客户端的 `app.asar`。其他版本尚未适配。
+
+## v1.3.0 · 扩展设置
+
+打开 **设置 → 扩展 → 对话管理**，可调整自动收纳、项目底色、操作方式与完成提醒。关闭总开关后，侧栏恢复原生布局，分组仍会保留。
+
+![Antigravity 2.43.1 中文客户端的扩展设置](docs/images/settings.jpg)
 
 ## 从侧栏开始
 
@@ -39,12 +45,12 @@
 
 <img src="docs/images/batch.png" width="524" alt="在批量管理面板选择两条未分组对话并移至工作室官网">
 
-截图使用 v1.2.1 补丁在隔离测试页面中渲染，项目名、标题、路径和运行状态均为演示数据。
+以上侧栏和批量整理截图使用 v1.2.1 补丁在隔离测试页面中渲染，项目名、标题、路径和运行状态均为演示数据。
 
 ## 安装和升级
 
 1. 保存工作，从托盘完全退出 Antigravity。已安装旧版补丁时，先运行旧版目录中的 `Rollback.cmd`，分组数据会保留。
-2. 将 [Windows 安装包](https://github.com/FebFrost/antigravity-conversation-manager/releases/download/v1.2.1/Antigravity-ConversationManager-v1.2.1.zip) 完整解压到独立目录，双击 `Install.cmd`。
+2. 将 Windows 安装包 完整解压到独立目录，双击 `Install.cmd`。
 3. 启动客户端，在左侧找到「对话管理」。请保留解压目录及安装备份，以便[回滚](docs/guide.md#rollback)。
 
 **隐私提示**　项目名、工作区路径、对话标题、ID 和颜色保存在本机明文文件中。同一 Windows 用户切换账号后可能仍会看到之前的分组。详见[数据与兼容性](docs/guide.md#data)。
@@ -59,4 +65,5 @@ python -m pip install playwright
 python -m playwright install chromium
 python tests/sidebar.py
 python tests/iteration.py
+python tests/settings.py
 ```

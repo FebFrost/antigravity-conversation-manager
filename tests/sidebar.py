@@ -5,7 +5,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),headless=True)
  t=b.new_page();t.set_default_timeout(2200);t.on("pageerror",lambda e:print('error',e))
  t.set_content("""<div style="display:flex;flex-direction:column;width:270px;height:700px"><div style="flex:1" data-testid="conversation-list-sidebar"><div data-cascade-id="a" data-selected="true"><button class="absolute" onclick="window.visited=true"></button><span class="truncate text-left">测试聊天</span></div></div></div>""")
- t.evaluate("""()=>{window.isRemoteWindow=false;window.require=()=>({ipcRenderer:{on(){},invoke:async(c,d)=>structuredClone(window.db=d||window.db||{rev:0,groups:[]})},webFrame:{executeJavaScript:async s=>eval(s)}});document.querySelector('[data-testid]').__reactFiber$abc={memoizedProps:{store:{getState:()=>({trajectorySummaries:{summaries:{b:{summary:'第二个对话'}}}})}}};window.__TSR_ROUTER__={navigate:async opt=>window.route=opt.params.cascadeId}}""")
+ t.evaluate("""()=>{window.isRemoteWindow=false;window.require=()=>({ipcRenderer:{on(){},invoke:async(c,d)=>c.endsWith(':prefs')?{version:1,options:{}}:structuredClone(window.db=d||window.db||{rev:0,groups:[]})},webFrame:{executeJavaScript:async s=>eval(s)}});document.querySelector('[data-testid]').__reactFiber$abc={memoizedProps:{store:{getState:()=>({trajectorySummaries:{summaries:{b:{summary:'第二个对话'}}}})}}};window.__TSR_ROUTER__={navigate:async opt=>window.route=opt.params.cascadeId}}""")
  t.add_script_tag(content=(Path(__file__).resolve().parents[1]/'preload.cjs').read_text(encoding='utf8').replace("mode:'closed'","mode:'open'"))
  t.evaluate("window.dispatchEvent(new Event('DOMContentLoaded'))")
  def click(name):t.get_by_role('button',name=name,exact=True).click()

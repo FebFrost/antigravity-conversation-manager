@@ -17,6 +17,7 @@ with sync_playwright() as p:
       window.isRemoteWindow=false;
       window.db={rev:0,groups:[{id:'one',name:'One',items:[{id:'a',title:'Alpha'}]},{id:'two',name:'Two',items:[]}]};
       window.require=()=>({ipcRenderer:{on(){},invoke:async(c,d)=>{
+        if(c.endsWith(':prefs'))return {version:1,options:{}};
         if(c==='dialog:open-workspace')return 'C:\\dev';
         if(c.endsWith(':directory'))return {name:'dev',uri:'file:///C:/dev'};
         return structuredClone(window.db=d||window.db)
