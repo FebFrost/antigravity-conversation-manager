@@ -24,7 +24,7 @@
     return {uri:require('node:url').pathToFileURL(dir).href,name:path.basename(dir)||'Workspace'};
   });
   const prefsChannel=channel+':prefs';
-  const switches=new Set('enabled workspace collect remember counts backgrounds colors rename drag tabs native notify numbers hidden'.split(' '));
+  const switches=new Set('enabled workspace collect remember counts backgrounds colors rename drag tabs native notify numbers interrupted hidden'.split(' '));
   function validate(options){
     if(!options||typeof options!=='object'||Array.isArray(options))throw Error('Invalid preferences');
     for(const [key,value] of Object.entries(options)){

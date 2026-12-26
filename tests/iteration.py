@@ -131,6 +131,36 @@ with sync_playwright() as p:
     click('Fork · 当前工作区')
     page.wait_for_function("window.opened==='forked'")
     assert page.evaluate('forkOpts.sourceCascadeId')=='a'
+    page.evaluate("""()=>{
+      window.sent=[];
+      const value=document.querySelector('[data-testid]').__reactFiber$t.return.memoizedProps.value;
+      value.sendUserCascadeMessage=async msg=>sent.push(msg);
+      summaries.a={summary:'Gamma',status:1,interrupted:true};
+      summaries.d.status=1;summaries.d.latestExecutorTerminationReason=1;
+      summaries.b={summary:'Canceled',status:1,interrupted:true,latestExecutorTerminationReason:2};
+      summaries.e={summary:'Waiting',status:1,waitingSteps:[{}],interrupted:true};
+      summaries.f={summary:'Working',status:2,interrupted:true};
+      summaries.g={summary:'Budget',status:1,latestExecutorTerminationReason:11};
+    }""")
+    expect(button('已中断')).to_have_text('已中断 3')
+    expect(page.locator('.badge')).to_have_count(0)
+    click('已中断')
+    expect(page.locator('.results .cm-interrupt')).to_have_count(3)
+    expect(page.locator('.tree .cm-interrupt')).to_have_count(2)
+    assert page.evaluate('sent')==[]
+    alert = page.locator('.results .item').filter(has_text='Gamma').locator('.cm-interrupt')
+    alert.dblclick()
+    page.wait_for_function("opened==='a'")
+    assert page.evaluate('sent')==[dict(cascadeId='a',items=[dict(chunk=dict(case='text',value='继续'))])]
+    page.evaluate("summaries.a.status=2")
+    expect(page.locator('.tree .cm-interrupt')).to_have_count(1)
+    expect(button('已中断')).to_have_text('已中断 2')
+    click('原生列表')
+    page.evaluate("""()=>{const row=document.createElement('div');row.dataset.cascadeId='d';
+      document.querySelector('[data-testid=conversation-list-sidebar]').append(row)}""")
+    expect(page.locator('[data-cascade-id] .cm-interrupt')).to_have_count(1)
+    page.evaluate("document.querySelector('[data-cascade-id]').dataset.cascadeId='b'")
+    expect(page.locator('[data-cascade-id] .cm-interrupt')).to_have_count(0)
     assert not errors, errors
     browser.close()
     print('Iteration tests passed')

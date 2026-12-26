@@ -2,11 +2,19 @@
 
 在 Antigravity 左侧按项目整理对话，快速找到正在运行和刚刚完成的任务。一个项目可以收纳来自不同工作区的对话，**移动对话不会改变它的工作区**。
 
-[已发布版本](https://github.com/FebFrost/antigravity-conversation-manager/releases) · [图文使用手册](docs/guide.md) · [更新记录](CHANGELOG.md)
+[下载 v1.4.0 安装包](https://github.com/FebFrost/antigravity-conversation-manager/releases/download/v1.4.0/Antigravity-ConversationManager-v1.4.0.zip) · [图文使用手册](docs/guide.md) · [更新记录](CHANGELOG.md)
 
 适用于 **Windows · Antigravity 2.43.1 · Node.js 24**。这是非官方本地补丁，安装时会备份并修改客户端的 `app.asar`。其他版本尚未适配。
 
-## v1.3.0 · 扩展设置
+## 中断提醒与一键继续
+
+任务异常中断时，项目和下方列表会在对话左侧显示红色感叹号。点「已中断」查看所有中断的任务，点 **红色感叹号** 在原对话发送「继续」。只想查看记录时，请点标题。
+
+<img src="docs/images/interrupted.png" width="348" alt="模拟项目中的中断标记和已中断列表">
+
+提醒默认打开，可在 **设置 → 扩展 → 对话管理 → 对话状态** 关闭。[查看判断条件和限制](docs/guide.md#interrupted)
+
+## 扩展设置
 
 打开 **设置 → 扩展 → 对话管理**，可调整自动收纳、项目底色、操作方式与完成提醒。关闭总开关后，侧栏恢复原生布局，分组仍会保留。
 

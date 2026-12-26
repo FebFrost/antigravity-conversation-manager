@@ -311,6 +311,25 @@
        }
      }
    }
+   // Antigravity 2.43.1 CascadeRunStatus and ExecutorTerminationReason.
+   // An active turn can still carry the previous turn's termination reason.
+   function interrupted(s){
+     if(!s||s.status!==1||s.killed||s.notFullyIdle||s.hasRunningSubagents||s.waitingSteps?.length)return false;
+     const reason=s.latestExecutorTerminationReason;
+     return reason!==2&&(!!s.interrupted||[1,3,6,11].includes(reason));
+   }
+   function revision(s){
+     return [s.trajectoryId,s.stepCount,s.lastModifiedTime?.seconds,s.lastModifiedTime?.nanos].join(':');
+   }
+   if(op==='continue'){
+     const s=summaries[arg.id],m=s?.trajectoryMetadata;
+     if(!interrupted(s)||revision(s)!==arg.revision||s.annotations?.archived)return 'changed';
+     if(!agent?.sendUserCascadeMessage||s.cloud||s.readOnly||s.offlineRemoteControlCache||
+        m?.parentConversationId||m?.subagentSpec||m?.battleId||m?.projectId?.startsWith('rc~')||
+        m?.sourceMetadata?.hideFromConversationList)return 'unsupported';
+     await agent.sendUserCascadeMessage({cascadeId:arg.id,items:[{chunk:{case:'text',value:'继续'}}]});
+     return 'sent';
+   }
    if(op==='snapshot'){
      const items=[];
      for(const [id,s] of Object.entries(summaries)){
@@ -318,6 +337,7 @@
        if(!s||m?.parentConversationId||m?.subagentSpec||m?.sourceMetadata?.hideFromConversationList||m?.isBattleMember||a?.archived)continue;
        const title=String(a?.title||s.summary||'').trim().slice(0,300);
        items.push({id,title,status:s.status||0,bg:!!(s.notFullyIdle||s.hasRunningSubagents),
+         interrupted:interrupted(s),revision:interrupted(s)?revision(s):undefined,canceled:s.latestExecutorTerminationReason===2,
          stopped:!!s.killed,waiting:!!s.waitingSteps?.length,
          time:Number(s.lastModifiedTime?.seconds||0),project:m?.projectId||''});
      }
@@ -415,20 +435,21 @@
  let live=new Map(),folders=[],pending=null,drag=null,tab='all',polling=false;
  const unread=new Set(),last=new Map();
  function status(s){
+   if(prefs.interrupted&&s.interrupted)return 'interrupted';
    if(s.stopped)return 'stopped';
    if(s.waiting)return 'waiting';
    if(s.status===3)return 'cancel';
    if(s.status===2||s.status===4||s.bg)return 'run';
    return s.status===1?'idle':'other';
  }
- const labels={all:'全部',run:'运行中',idle:'空闲',waiting:'待处理',cancel:'取消中',stopped:'已停止',other:'其他'};
+ const labels={all:'全部',interrupted:'已中断',run:'运行中',idle:'空闲',waiting:'待处理',cancel:'取消中',stopped:'已停止',other:'其他'};
  function track(items){
    const present=new Set();
    for(const s of items){
      present.add(s.id);
      const prev=last.get(s.id),next=status(s);
-     if(prefs.tabs&&prefs.notify&&(prev==='run'||prev==='waiting')&&next==='idle')unread.add(s.id);
-     if(next!=='idle')unread.delete(s.id);
+     if(!s.interrupted&&!s.canceled&&prefs.tabs&&prefs.notify&&(prev==='run'||prev==='waiting')&&next==='idle')unread.add(s.id);
+     if(next!=='idle'||s.interrupted||s.canceled)unread.delete(s.id);
      if(next!=='other')last.set(s.id,next);
    }
    for(const id of last.keys())if(!present.has(id)){last.delete(id);unread.delete(id)}
@@ -544,7 +565,7 @@
 
  }
  function showTab(key){
-   tab=key;if(key==='idle')unread.clear();
+   tab=key;syncNativeAlerts();if(key==='idle')unread.clear();
    signature='';mountTabs();renderStatus();results.scrollTop=0;
  }
  function renderStatus(){
@@ -560,6 +581,7 @@
      if(!count&&!['all','run','idle',tab].includes(key))continue;
      const b=btn(bar,name+' '+count,name,()=>showTab(key),tab===key?'active':'');
      b.setAttribute('aria-pressed',String(tab===key));
+     if(key==='interrupted')b.style.color='light-dark(#bf2030,#ff737b)';
      if(key==='idle'&&unread.size)el(b,'b',prefs.numbers?String(unread.size):'','badge').title='新完成 '+unread.size+' 条，点击空闲查看';
    }
    if(prefs.native)btn(bar,'原生','原生列表',()=>showTab('native'),tab==='native'?'active':'');
@@ -581,8 +603,9 @@
      if(!prefs.enabled||!snap?.ready)return;
      folders=snap.folders;
      const rows=snap.items.filter(s=>/^[\w.-]{1,128}$/.test(s.id));
-     const redraw=rows.some(s=>s.title!==live.get(s.id)?.title&&owner(s.id));
-     live=new Map(rows.map(s=>[s.id,s]));track(rows);mountTabs();
+     const redraw=rows.some(s=>(s.title!==live.get(s.id)?.title||s.interrupted!==live.get(s.id)?.interrupted)&&owner(s.id))||
+       [...live.values()].some(s=>s.interrupted&&!snap.known.includes(s.id));
+     live=new Map(rows.map(s=>[s.id,s]));track(rows);mountTabs();syncNativeAlerts();
      if(pending){
        const id=snap.path.match(/^\/c\/([\w.-]+)$/)?.[1];
        if(snap.path==='/')pending.seenHome=true;
@@ -598,11 +621,51 @@
    }catch{ /* The renderer may be switching routes. Retry on the next tick. */ }
    finally{polling=false}
  }
+ const resuming=new Set();
+ async function resume(id){
+   const item=live.get(id);
+   if(!prefs.enabled||!prefs.interrupted||!item?.interrupted||resuming.has(id))return;
+   resuming.add(id);clearTimeout(clickTimer);
+   error.textContent='';
+   try{
+     const result=await call('continue',{id,revision:item.revision});
+     if(result==='changed'){error.textContent='任务状态已变化，未发送。';return}
+     await go(id);
+     if(result!=='sent'){error.textContent='此对话不支持一键继续，请在原对话中查看。';return}
+   }catch{error.textContent='未能确认发送结果，请先查看原对话。'}
+   finally{
+     // Guard against double clicks across the project and status lists.
+     setTimeout(()=>resuming.delete(id),3000);
+     poll();
+   }
+ }
+ function alertButton(row,id){
+   const b=btn(row,'!','任务中断，点击发送「继续」',e=>{
+     e.stopPropagation();e.preventDefault();
+     if(e.isTrusted&&(!row.dataset.cascadeId||row.dataset.cascadeId===id))resume(id);
+   },'cm-interrupt');
+   b.type='button';
+   b.style.cssText='position:relative;z-index:2;flex:none;align-self:center;cursor:pointer;color:white;background:#ce2536;border:0;border-radius:50%;font:bold 13px/17px Arial;width:17px;height:17px;text-align:center;padding:0;margin:0 2px';
+   b.onpointerdown=b.ondblclick=e=>e.stopPropagation();
+   return b;
+ }
+ function syncNativeAlerts(){
+   const show=prefs.enabled&&prefs.interrupted&&(!prefs.tabs||tab==='native');
+   document.querySelectorAll(listSelector+' [data-cascade-id]').forEach(row=>{
+     const id=row.dataset.cascadeId,b=row.querySelector(':scope > .cm-interrupt');
+     const needed=show&&live.get(id)?.interrupted;
+     if(b&&(!needed||b.dataset.forId!==id))b.remove();
+     if(needed&&!b?.isConnected){
+       const next=alertButton(row,id);next.dataset.forId=id;row.prepend(next);
+     }
+   });
+ }
  function conversation(parent,item,group,filtered=false){
    const id=item.id,title=live.get(id)?.title||item.title;
    const row=el(parent,'div','','row item'+(selected===id?' active':''));
    row.addEventListener('pointerdown',e=>startMove(e,id,title));
    const color=prefs.colors&&Object.hasOwn(data?.colors||{},id)?data.colors[id]:null;
+   if(prefs.interrupted&&live.get(id)?.interrupted)alertButton(row,id);
    const dot=el(row,'span','','dot');
    dot.style.background=color||group?.color||'currentColor';
    if(!color&&!group?.color)dot.style.opacity='.35';
@@ -707,7 +770,7 @@
  // Native virtual rows may be recycled. Resolve the live ID at pointer-down.
  window.addEventListener('pointerdown',e=>{
    const row=e.target.closest?.('[data-cascade-id]');
-   if(!row||!row.closest(listSelector)||e.target.closest('input,textarea,[contenteditable="true"],.agy-row-actions'))return;
+   if(!row||!row.closest(listSelector)||e.target.closest('input,textarea,[contenteditable="true"],.agy-row-actions,.cm-interrupt'))return;
    const id=row.dataset.cascadeId,title=live.get(id)?.title;
    if(!title)return;
    startMove(e,id,title,true);
@@ -827,7 +890,7 @@
      ['remember','记住项目折叠状态'],['counts','显示项目对话数量']],
    ['外观',['backgrounds','显示项目背景色'],['opacity','背景不透明度','','backgrounds'],['colors','显示对话自定义颜色']],
    ['操作',['rename','双击重命名对话'],['drag','拖动对话归入项目']],
-   ['对话状态',['tabs','按状态显示标签页'],['native','保留「原生」标签页','','tabs'],
+   ['对话状态',['interrupted','提醒中断的任务','点击红色感叹号，在原对话发送「继续」。'],['tabs','按状态显示标签页'],['native','保留「原生」标签页','','tabs'],
      ['notify','对话完成时显示红点','','tabs'],['numbers','在红点中显示数量','','notify']]
  ];
  const defaults=Object.fromEntries(sections.flatMap(([, ...rows])=>rows.map(([k])=>[k,k==='opacity'?16:true])));
@@ -852,7 +915,8 @@
    if(!prefs.enabled||!prefs.collect){pending=null;drawPending()}
    if(!prefs.enabled||!prefs.tabs||!prefs.notify)unread.clear();
    if(!prefs.enabled){last.clear();clearTimeout(clickTimer);if(dlg.open)dlg.close()}
-   if(!prefs.tabs||!prefs.native&&tab==='native')tab='all';
+   if(!prefs.tabs||!prefs.native&&tab==='native'||!prefs.interrupted&&tab==='interrupted')tab='all';
+   syncNativeAlerts();
    signature='';mount();render();mountTabs();renderStatus();
  }
  async function preferences(action='read',changes,message=''){
@@ -901,7 +965,7 @@ input[type=range]{width:min(35%,160px)}output{width:40px;text-align:right;font-v
 footer{margin:12px 0;flex-wrap:wrap}[hidden]{display:none}button{cursor:pointer;color:inherit;font:inherit;font-size:13px;background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px}button:hover{background:var(--line)}header button{border:none;color:var(--blue)}`);
    const main=el(shadow,'main'),top=el(main,'header');
    el(top,'h1','对话管理');
-   btn(top,'v1.3.0 ↗','查看 GitHub 版本记录',()=>ipc.invoke(prefsChannel,'releases').catch(()=>syncControls('无法打开版本页面')));
+   btn(top,'v1.4.0 ↗','查看 GitHub 版本记录',()=>ipc.invoke(prefsChannel,'releases').catch(()=>syncControls('无法打开版本页面')));
    for(const [name,...rows] of sections){
      if(name!=='常规')el(main,'h2',name);
      const card=el(main,'section');

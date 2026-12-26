@@ -36,6 +36,9 @@ with sync_playwright() as p:
     if os.getenv('CM_SCREEN'):
         page.screenshot(path=os.environ['CM_SCREEN'])
     switch = lambda name: page.get_by_role('switch', name=name)
+    expect(switch('提醒中断')).to_be_checked()
+    switch('提醒中断').click()
+    page.wait_for_function('options.interrupted===false')
     switch('启用对话管理').click()
     expect(page.locator('.tree')).to_have_count(0)
     expect(page.locator('.tabs')).to_have_count(0)
