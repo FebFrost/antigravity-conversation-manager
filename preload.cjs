@@ -36,15 +36,15 @@
  .error{font-size:12px;color:light-dark(#b3261e,#ff988f)} .error:empty{display:none}
  .group{margin:3px 0;border-radius:9px;padding:2px 3px;border-left:3px solid transparent}
  .ghost{position:fixed;pointer-events:none;z-index:2147483647;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--accent);background:Canvas;color:CanvasText;padding:6px 10px;border-radius:9px;box-shadow:0 6px 22px #0003}
- .groupActions{padding:0 0 4px 8px;gap:5px;flex-wrap:wrap}
- .groupActions button{font-size:12px;padding:3px 5px;color:var(--accent)}
- .groupActions button:first-child{background:var(--tint)}
- .item,.item button{cursor:grab;user-select:none;-webkit-user-drag:none}
- .item:active,.item:active button{cursor:grabbing}
+ .menu.projectMenu{width:164px;padding:5px}
+ .projectMenu .option{padding:7px 10px}
+ .item,.item button{cursor:pointer;user-select:none;-webkit-user-drag:none}
+ :host([data-moving]) *{cursor:grabbing!important}
+ .ghost::before{content:"⠿";margin-right:5px}
  .group.over,.row.over{outline:2px solid var(--accent);outline-offset:-2px}
  .group .folder{color:inherit}.group .icon{font-size:14px;padding:2px 4px}
  .group .item{padding-left:11px}.dot{width:7px;height:7px;flex:none;border-radius:50%}
- .item{padding:1px 6px;cursor:grab;border-radius:6px}.item:hover{background:var(--tint)}
+ .item{padding:1px 6px;border-radius:6px}.item:hover{background:var(--tint)}
  .item button{padding:4px;font-size:13px}
  .caption{font-size:12px;opacity:.78;margin:12px 0 5px}
  select.known{max-width:100%;width:100%;margin:6px 0}
@@ -92,14 +92,11 @@
      const row=el(box,'div','','row'),fold=closed.has(p.id);
      btn(row,(fold?'▸  ':'▾  ')+p.name,p.name,()=>{fold?closed.delete(p.id):closed.add(p.id);render()},'grow folder');
      el(row,'span',String(p.items.length),'count');
-     if(fold)btn(row,'＋','收纳到「'+p.name+'」',()=>choose(p),'icon');
-     btn(row,'···','管理「'+p.name+'」',()=>edit(p));
-     if(!fold){
-       const actions=el(box,'div','','row groupActions');
-       btn(actions,'＋ 添加已有对话','收纳到「'+p.name+'」',()=>choose(p));
-       btn(actions,'新建对话','在「'+p.name+'」新建对话',()=>newChat(p));
-       for(const i of p.items)conversation(box,i,p);
-     }
+     btn(row,'＋','在「'+p.name+'」新建对话',()=>newChat(p),'icon');
+     const more=btn(row,'···','管理「'+p.name+'」',()=>projectMenu(p,more));
+     more.setAttribute('aria-haspopup','menu');
+     more.setAttribute('aria-expanded','false');
+     if(!fold)for(const i of p.items)conversation(box,i,p);
    }
    drawPending();renderStatus();
  }
@@ -636,18 +633,19 @@
    };
    function clear(){
      target?.classList.remove('over');head.classList.remove('over');
-     drag=null;ghost.remove();controller.abort();
+     host.removeAttribute('data-moving');statusHost.removeAttribute('data-moving');
+     drag=null;ghost?.remove();controller.abort();
      if(source.hasPointerCapture?.(pid))source.releasePointerCapture(pid);
    }
-   const ghost=el(root,'div','','ghost');
-   ghost.hidden=true;
+   let ghost;
    function update(v){
      if(v.pointerId!==pid)return;
      if(!drag&&Math.hypot(v.clientX-x,v.clientY-y)<5)return;
      if(!drag){
        drag={id,title};if(!native)try{source.setPointerCapture(pid)}catch{}
        if(hidden){hidden=false;tree.hidden=false;render()}
-       ghost.hidden=false;
+       ghost=el(root,'div','','ghost');
+       host.setAttribute('data-moving','');statusHost.setAttribute('data-moving','');
      }
      target?.classList.remove('over');head.classList.remove('over');
      target=null;headTarget=inside(head,v);
@@ -739,6 +737,42 @@
    },'primary');
    input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)ok.click()};
  }
+ const projectPopup=el(root,'div','','menu projectMenu');
+ projectPopup.setAttribute('popover','auto');
+ projectPopup.setAttribute('role','menu');
+ let activeMore=null;
+ projectPopup.addEventListener('beforetoggle',e=>{
+   if(e.newState==='closed'){
+     activeMore?.setAttribute('aria-expanded','false');
+     activeMore=null;
+   }
+ });
+ function projectMenu(p,anchor){
+   ++opening;
+   if(projectPopup.matches(':popover-open'))projectPopup.hidePopover();
+   projectPopup.replaceChildren();
+   function option(label,action){
+     const b=btn(projectPopup,label,label,()=>{projectPopup.hidePopover();action()},'option');
+     b.setAttribute('role','menuitem');
+   }
+   option('编辑',()=>edit(p));
+   option('添加已有对话',()=>choose(p));
+   const rect=anchor.getBoundingClientRect();
+   activeMore=anchor;
+   anchor.setAttribute('aria-expanded','true');
+   projectPopup.showPopover();
+   const w=projectPopup.offsetWidth,h=projectPopup.offsetHeight;
+   projectPopup.style.left=Math.max(4,Math.min(rect.right-w,innerWidth-w-4))+'px';
+   projectPopup.style.top=Math.max(4,rect.bottom+h+8>innerHeight?rect.top-h-4:rect.bottom+4)+'px';
+   projectPopup.firstElementChild.focus({preventScroll:true});
+ }
+ projectPopup.onkeydown=e=>{
+   if(e.key==='Escape'){const a=activeMore;projectPopup.hidePopover();a?.focus();e.preventDefault()}
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+     e.preventDefault();
+     (root.activeElement===projectPopup.firstElementChild?projectPopup.lastElementChild:projectPopup.firstElementChild).focus();
+   }
+ };
  let opening=0;const forking=new Set();
  async function menu(id,title,group,x,y){
    clearTimeout(clickTimer);
