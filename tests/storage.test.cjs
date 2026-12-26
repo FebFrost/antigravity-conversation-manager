@@ -5,14 +5,14 @@ const path = require('node:path');
 const os = require('node:os');
 const vm = require('node:vm');
 
-test('local groups persist, reject untrusted frames, stale writes and duplicates', t => {
+test('local groups persist, reject untrusted frames, stale writes and duplicates', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'conversation-manager-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
-  let handler;
+  let handler, directory;
   function mock(id) {
     if (id === 'electron') return {
       app: {getPath: () => dir},
-      ipcMain: {handle: (_, fn) => { handler = fn; }},
+      ipcMain: {handle: (_, fn) => { if (_.endsWith(':directory')) directory = fn; else handler = fn; }},
     };
     if (id === './utils') return {
       isLocalHubTopFrame: e => e.trusted,
@@ -25,6 +25,10 @@ test('local groups persist, reject untrusted frames, stale writes and duplicates
   start();
   const event = {trusted: true};
   assert.throws(() => handler({}), /Local hub required/);
+  await assert.rejects(directory({}, dir), /Local hub required/);
+  await assert.rejects(directory(event, 'relative-path'), /Invalid directory/);
+  assert.equal((await directory(event, dir)).uri, require('node:url').pathToFileURL(dir).href);
+  assert.throws(() => handler(event, {rev: 0, groups: [], colors: {a: 'not-a-color'}}), /Invalid color/);
   const state = handler(event);
   state.groups.push({id: 'one', name: '项目', items: [{id: 'a', title: '对话'}]});
   handler(event, state);

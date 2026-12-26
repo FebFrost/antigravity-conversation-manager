@@ -12,11 +12,11 @@ with sync_playwright() as p:
  def create(name):
   click('新建项目');t.get_by_placeholder('项目名称').fill(name);click('创建')
  create('研发');click('收纳到「研发」');t.locator('label').first.click();t.get_by_placeholder('搜索对话标题').fill('第二');t.locator('label').first.click();click('确认收纳')
- click('测试聊天');click('第二个对话');assert t.evaluate("visited&&route==='b'")
+ click('测试聊天');t.wait_for_function("window.visited");click('第二个对话');t.wait_for_function("window.route==='b'")
  create('计划');click('收纳到「计划」');t.locator('label').first.click();click('确认收纳')
  assert t.evaluate("db.groups.map(g=>g.items.length)") == [1,1]
  click('管理「计划」');t.get_by_placeholder('项目名称').fill('计划2');click('保存')
- click('管理「计划2」');click('删除项目');click('确认删除');click('移出项目，保留对话')
+ click('管理「计划2」');click('删除项目');click('确认删除');t.locator('.item button').first.click(button='right');click('移出项目')
  assert t.evaluate("db.groups.map(g=>g.items.length)") == [0]
  click('对话管理');t.get_by_placeholder('搜索对话标题').fill('第二');t.locator('.entry input').click()
  t.get_by_placeholder('新项目名称').fill('验收');click('应用更改')
@@ -27,6 +27,3 @@ with sync_playwright() as p:
  t.get_by_role('button',name='对话管理',exact=True).wait_for()
  print('UI PASS')
  b.close()
-
-
-
