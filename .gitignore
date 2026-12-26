@@ -1,0 +1,17 @@
+/build/
+*.asar
+*.asar.*
+*.backup
+*.bak
+*.tmp
+*.staged
+*.exe
+*.zip
+*.log
+*.db*
+local-projects*.json
+app_storage*.json
+node_modules/
+.env*
+.venv/
+__pycache__/

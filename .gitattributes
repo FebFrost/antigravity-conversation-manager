@@ -1,0 +1,6 @@
+* text=auto
+# Keep the exact bytes of the verified Windows payloads.
+/*.cjs -text
+/*.cmd -text
+*.md text eol=lf
+*.py text eol=lf
