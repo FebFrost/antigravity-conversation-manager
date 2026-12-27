@@ -2,7 +2,18 @@
 
 在 Antigravity 左侧按项目整理对话，快速找到正在运行和刚刚完成的任务。一个项目可以收纳来自不同工作区的对话，**移动对话不会改变它的工作区**。
 
-[下载 v1.4.0 安装包](https://github.com/FebFrost/antigravity-conversation-manager/releases/download/v1.4.0/Antigravity-ConversationManager-v1.4.0.zip) · [图文使用手册](docs/guide.md) · [更新记录](CHANGELOG.md)
+![对话管理功能示意图。把对话拖入项目，在已中断标签中找到并继续任务。](docs/images/projects.png)
+
+## 选择安装方式
+
+| 使用场景 | 安装方式 |
+| --- | --- |
+| 已安装 AEL 或希望同时使用多个扩展 | [AEL v1.0.2](https://github.com/FebFrost/antigravity-extension-loader#readme) 随附对话管理 v2.0.2。打开「设置 → 扩展 → 对话管理」配置功能，点标题旁的 GitHub 链接可返回本仓库。 |
+| 只需要旧版独立补丁 | [下载 v1.4.0 独立安装包](https://github.com/FebFrost/antigravity-conversation-manager/releases/download/v1.4.0/Antigravity-ConversationManager-v1.4.0.zip)，按下方独立版步骤安装。 |
+
+两种方式任选一种。迁移前先回滚旧版。AEL 版沿用独立版的分组和偏好文件。此仓库保留独立版源码，[AEL 版源码](https://github.com/FebFrost/antigravity-extension-loader/tree/v1.0.2/extensions/conversation-manager)随加载器维护。
+
+[图文手册](docs/guide.md) · [更新记录](CHANGELOG.md)
 
 适用于 **Windows · Antigravity 2.43.1 · Node.js 24**。这是非官方本地补丁，安装时会备份并修改客户端的 `app.asar`。其他版本尚未适配。
 
@@ -55,10 +66,10 @@
 
 以上侧栏和批量整理截图使用 v1.2.1 补丁在隔离测试页面中渲染，项目名、标题、路径和运行状态均为演示数据。
 
-## 安装和升级
+## 独立版安装和升级
 
 1. 保存工作，从托盘完全退出 Antigravity。已安装旧版补丁时，先运行旧版目录中的 `Rollback.cmd`，分组数据会保留。
-2. 将 Windows 安装包 完整解压到独立目录，双击 `Install.cmd`。
+2. 将 Windows 安装包完整解压到独立目录，双击 `Install.cmd`。
 3. 启动客户端，在左侧找到「对话管理」。请保留解压目录及安装备份，以便[回滚](docs/guide.md#rollback)。
 
 **隐私提示**　项目名、工作区路径、对话标题、ID 和颜色保存在本机明文文件中。同一 Windows 用户切换账号后可能仍会看到之前的分组。详见[数据与兼容性](docs/guide.md#data)。
